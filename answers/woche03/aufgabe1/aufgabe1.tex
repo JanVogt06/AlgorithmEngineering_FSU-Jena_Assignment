@@ -1,0 +1,75 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+
+\title{Algorithm Engineering\\Woche 3, Aufgabe 1}
+\author{Jan Vogt}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Listing 3.1 und Listing 3.2}
+
+Ich habe beide Programme aus dem Buch auf meinem Laptop (Apple M3, 8 logische Kerne) mit
+\texttt{gcc-16 -fopenmp -O2} kompiliert und mit 8 Threads laufen lassen, also einem Thread pro
+logischem Kern.
+
+\subsection*{Listing 3.1: zufällige Reihenfolge}
+
+Bei Listing 3.1 macht jeder Thread nichts anderes, als sofort seine Nummer auszugeben. Alle Threads
+starten fast gleichzeitig und sind auch fast gleichzeitig fertig. Wer zuerst auf die Konsole
+schreibt, entscheidet also nur das Betriebssystem bzw. die OpenMP-Implementierung, je nachdem
+welcher Thread gerade zuerst auf einem Kern läuft. Das ist bei jedem Start ein bisschen anders.
+Bei mir kam zum Beispiel heraus:
+\begin{verbatim}
+Hello, world: 1 2 3 5 6 0 7 4
+Hello, world: 1 3 5 0 6 2 4 7
+Hello, world: 1 2 4 3 0 6 5 7
+\end{verbatim}
+Mir ist dabei aufgefallen, dass Thread 0 fast nie als Erster kommt. Vermutlich liegt das daran,
+dass der Master-Thread erst die anderen Threads starten muss, bevor er selbst zu seiner Ausgabe
+kommt.
+
+\subsection*{Listing 3.2: immer dieselbe Reihenfolge}
+
+Bei Listing 3.2 berechnet Thread $t$ zuerst \texttt{fib(45 + t)} und gibt erst danach etwas aus.
+Der rekursive Algorithmus ist sehr langsam, weil er fast alles mehrfach berechnet. Erhöht man
+$n$ um 1, dauert die Berechnung ungefähr 1,6 mal so lange. Thread 7 hat also deutlich mehr Arbeit
+als Thread 6, Thread 6 mehr als Thread 5 und so weiter. Damit die Zeiten sichtbar werden, habe ich
+in \texttt{fibonacci\_zeit.c} zusätzlich ausgeben lassen, wann jeder Thread fertig war:
+
+\begin{center}
+\begin{tabular}{rrr}
+Thread & \texttt{fib(45 + t)} & fertig nach [s] \\
+\hline
+0 & 1836311903 & 1.799 \\
+1 & 2971215073 & 3.142 \\
+2 & 4807526976 & 4.368 \\
+3 & 7778742049 & 7.047 \\
+4 & 12586269025 & 10.170 \\
+5 & 20365011074 & 16.309 \\
+6 & 32951280099 & 24.666 \\
+7 & 53316291173 & 39.062 \\
+\end{tabular}
+\end{center}
+
+Zwischen zwei Threads liegen also mindestens etwa 1,2 Sekunden. Die kleinen Unterschiede beim
+Starten der Threads, die bei Listing 3.1 die Reihenfolge bestimmen, spielen dagegen überhaupt keine
+Rolle mehr. Die Threads werden in der Reihenfolge ihrer Nummer fertig und geben deshalb auch in
+dieser Reihenfolge aus. Die Reihenfolge kommt also nicht von OpenMP, sondern nur daher, dass die
+Arbeit mit der Thread-Nummer wächst.
+
+Um das zu prüfen, habe ich das Programm mit kleineren Werten für $n$ gestartet. Mit $n = 20$ dauert
+jede Berechnung höchstens ein paar Millisekunden und die Reihenfolge ist wieder durcheinander:
+\begin{verbatim}
+1: 2: 3: 0: 4: 5: 6: 7:
+1: 2: 3: 4: 0: 5: 6: 7:
+1: 2: 0: 3: 4: 5: 6: 7:
+\end{verbatim}
+Auch hier kommt Thread 0 wieder zu spät, genau wie bei Listing 3.1.
+
+\end{document}

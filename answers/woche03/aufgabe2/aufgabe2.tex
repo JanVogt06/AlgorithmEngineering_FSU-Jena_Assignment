@@ -1,0 +1,81 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+
+\title{Algorithm Engineering\\Woche 3, Aufgabe 2}
+\author{Jan Vogt}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Nutzt Listing 3.10 die Kerne effizient?}
+
+Meine Antwort ist: Es kommt auf \texttt{size} an. Bei großen Feldern ja, bei kleinen Feldern nein.
+
+\subsection*{Was gut ist}
+
+Innerhalb einer Generation hängt keine Zelle von einer anderen ab, weil nur aus \texttt{plane}
+gelesen und nur in \texttt{aux\_plane} geschrieben wird. Jede Zelle ist ungefähr gleich viel
+Arbeit, deshalb passt der Standard-Schedule \texttt{static} gut. Durch \texttt{collapse(2)} gibt
+es $\texttt{size} \cdot \texttt{size}$ Iterationen, die in zusammenhängenden Blöcken auf die
+Threads verteilt werden. Jeder Thread bearbeitet also Zellen, die im Speicher hintereinander
+liegen.
+
+\subsection*{Was schlecht ist}
+
+Das \texttt{\#pragma omp parallel for} steht innerhalb der \texttt{while}-Schleife. In jeder
+Generation werden die Threads also neu losgeschickt und am Ende der Schleife gibt es eine
+implizite Barrier, an der alle Threads aufeinander warten. Dieser Aufwand ist immer gleich groß,
+egal wie groß das Feld ist. Bei einem kleinen Feld wie dem $10 \times 10$ Beispiel aus dem Buch
+hat jeder Thread pro Generation nur etwa 12 Zellen zu rechnen, und der Overhead ist viel größer als
+die eigentliche Arbeit.
+
+\subsection*{Messung}
+
+Ich habe das Listing in \texttt{game\_of\_life.c} zu einem vollständigen Programm ergänzt (zufälliges
+Startfeld, Ränder zählen als tot) und auf meinem Laptop (Apple M3, 8 Kerne) mit \texttt{-O2}
+gemessen. Die Anzahl der Generationen habe ich so gewählt, dass immer ungefähr 200 Millionen Zellen
+berechnet werden. In der Tabelle steht die beste Zeit aus 3 Läufen in Sekunden.
+
+\begin{center}
+\begin{tabular}{rrrrrr}
+\texttt{size} & Generationen & 1 Thread & 4 Threads & 8 Threads & Speedup (8) \\
+\hline
+10 & 2.000.000 & 2.126 & 28.321 & 53.212 & 0.04 \\
+100 & 20.000 & 1.893 & 0.884 & 1.035 & 1.83 \\
+1000 & 200 & 1.916 & 0.505 & 0.373 & 5.13 \\
+4000 & 12 & 1.942 & 0.507 & 0.354 & 5.49 \\
+8000 & 3 & 1.969 & 0.513 & 0.334 & 5.90 \\
+\end{tabular}
+\end{center}
+
+Bei $\texttt{size} = 10$ ist das Programm mit 8 Threads 25 mal langsamer als mit einem Thread. Ich
+wollte wissen, ob das an False Sharing liegt, weil die Threads bei so wenigen Zellen in dieselbe
+Cache Line schreiben. Deshalb habe ich in \texttt{leere\_schleife.c} dieselbe Schleife ohne Inhalt
+2.000.000 mal laufen lassen. Mit 8 Threads hat das allein schon 53,1 Sekunden gedauert, also fast
+genauso lange wie das ganze Programm. Die Zeit geht also fast komplett für das Starten und
+Synchronisieren der Threads drauf, bei mir etwa 26 Mikrosekunden pro Generation.
+
+Bei $\texttt{size} = 100$ sind 4 Threads noch schneller als 8. Erst ab ungefähr $1000 \times 1000$
+lohnt sich die Parallelisierung richtig. Dass der Speedup auch dann nur bei etwa 5 bis 6 liegt,
+liegt vermutlich daran, dass 4 der 8 Kerne beim M3 langsamere Effizienz-Kerne sind.
+
+\subsection*{Verbesserung}
+
+Am einfachsten ist es, kleine Felder gar nicht zu parallelisieren. Dafür gibt es bei OpenMP die
+\texttt{if}-Klausel (\texttt{game\_of\_life\_if.c}):
+\begin{verbatim}
+#pragma omp parallel for collapse(2) if(size >= 100)
+\end{verbatim}
+Damit braucht $\texttt{size} = 10$ mit 8 Threads nur noch 2,2 Sekunden statt 53 Sekunden und
+$\texttt{size} = 1000$ bleibt bei 0,37 Sekunden. Ich habe außerdem ausprobiert, die parallele Region
+vor die \texttt{while}-Schleife zu ziehen und das Tauschen mit \texttt{\#pragma omp single} zu
+machen (\texttt{game\_of\_life\_aussen.c}). Das war bei $\texttt{size} = 10$ mit 91,7 Sekunden aber
+noch schlechter, weil es dann pro Generation zwei Barriers gibt (nach dem \texttt{for} und nach dem
+\texttt{single}).
+
+\end{document}

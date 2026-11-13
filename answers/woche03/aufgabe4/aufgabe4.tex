@@ -1,0 +1,82 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+
+\title{Algorithm Engineering\\Woche 3, Aufgabe 4}
+\author{Jan Vogt}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Coding Warmup (Folie 20)}
+
+Alle Programme habe ich auf meinem Laptop (Apple M3) mit den Flags von der Folie kompiliert:
+\begin{verbatim}
+g++-16 -Ofast -std=c++11 -march=native -fopenmp
+\end{verbatim}
+
+\subsection*{1. $\pi$ mit einer zusätzlichen Zeile}
+
+In \texttt{pi\_eine\_zeile.cpp} ist das serielle Programm aus der ersten Vorlesung mit nur einer
+Zeile vor der Schleife parallelisiert:
+\begin{verbatim}
+#pragma omp parallel for reduction(+ : sum)
+\end{verbatim}
+Mit einem Thread hat das Programm etwa 0,031 Sekunden gebraucht und mit 8 Threads etwa 0,007
+Sekunden. Im Vergleich zu meinen Versionen aus Woche 1 und 2 ist das viel kürzer, weil
+\texttt{reduction} die lokalen Summen und das Zusammenrechnen automatisch übernimmt.
+
+\subsection*{2. Mandelbrot schneller machen}
+
+Auf Folie 21 fehlen \texttt{compute\_pixel}, \texttt{width} und \texttt{height}. Ich habe deshalb
+eine eigene Version geschrieben (\texttt{mandelbrot.cpp}): $3000 \times 2000$ Pixel, Ausschnitt
+von $-2$ bis $1$ auf der reellen Achse und höchstens 255 Iterationen pro Pixel. Der Grauwert ist die
+Anzahl der Iterationen. Das Original braucht so etwa 1,10 Sekunden.
+
+In \texttt{mandelbrot\_schnell.cpp} habe ich drei Sachen geändert:
+\begin{itemize}
+  \item \textbf{Parallel rechnen, dann schreiben:} Alle Pixel werden zuerst mit
+    \texttt{schedule(dynamic)} parallel in ein Array gerechnet. Danach wird jede Zeile parallel in
+    Text umgewandelt und am Ende wird alles nacheinander in die Datei geschrieben. So braucht man
+    kein \texttt{ordered}.
+  \item \textbf{Symmetrie:} Das Bild ist an der reellen Achse gespiegelt. Ich rechne nur die obere
+    Hälfte und kopiere jede Zeile in die untere Hälfte.
+  \item \textbf{Kardioide:} Punkte in der großen Kardioide und im Kreis links daneben gehören sicher
+    zur Mandelbrotmenge. Genau für diese Punkte braucht das Original alle 255 Iterationen. Mit einer
+    einfachen Formel kann man sie vorher erkennen und direkt 255 eintragen.
+\end{itemize}
+Mit den Kommandozeilenargumenten kann man Symmetrie und Kardioide einzeln an- und ausschalten.
+Gemessen habe ich jeweils 3 Läufe, in der Tabelle steht der Median in Sekunden:
+
+\begin{center}
+\begin{tabular}{lrr}
+Variante & gesamt & davon Rechnen \\
+\hline
+Original (1 Thread) & 1.102 & \\
+parallel, ohne Tricks (8 Threads) & 0.177 & 0.162 \\
++ Symmetrie & 0.096 & 0.081 \\
++ Kardioide & 0.041 & 0.025 \\
+Symmetrie und Kardioide (8 Threads) & 0.028 & 0.013 \\
+Symmetrie und Kardioide (1 Thread) & 0.096 & 0.070 \\
+\end{tabular}
+\end{center}
+
+Insgesamt ist die schnellste Version etwa 39 mal schneller als das Original. Der größte Teil kommt
+dabei gar nicht von den Threads, sondern davon, dass man weniger rechnen muss. Schon mit einem
+Thread sind Symmetrie und Kardioide zusammen mehr als 11 mal schneller als das Original.
+
+\subsection*{Bildqualität}
+
+Damit sich die Bildqualität nicht verschlechtert, habe ich die Bilder mit \texttt{cmp} Byte für
+Byte verglichen. Dabei ist mir etwas aufgefallen: Am Anfang waren in jeder Variante 6 von 6
+Millionen Pixeln um 1 anders, sogar ohne Symmetrie und Kardioide. Das kommt von \texttt{-Ofast}.
+Der Compiler darf dann zum Beispiel aus \texttt{a * b + c} eine einzige FMA-Rechnung machen, die
+anders rundet, und das macht er in den beiden Programmen nicht an denselben Stellen. Mit dem
+zusätzlichen Flag \texttt{-ffp-contract=off} sind alle Varianten genau gleich wie das Original.
+Die Zeiten in der Tabelle sind mit diesem Flag gemessen.
+
+\end{document}

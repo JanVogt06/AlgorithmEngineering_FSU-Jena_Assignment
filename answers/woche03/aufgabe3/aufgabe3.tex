@@ -1,0 +1,97 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+
+\title{Algorithm Engineering\\Woche 3, Aufgabe 3}
+\author{Jan Vogt}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Monte Carlo $\pi$ nach Beispiel 3.5}
+
+In Woche 1 hatte ich das Monte-Carlo-Programm so parallelisiert, dass jeder Thread einen eigenen
+\texttt{default\_random\_engine} mit \texttt{uniform\_real\_distribution} bekommt. Diese
+Version liegt hier als \texttt{pi\_monte\_carlo\_vorher.cpp}. In Beispiel 3.5 wird stattdessen eine eigene, sehr
+einfache Funktion \texttt{rnd} benutzt. Sie bekommt den Zustand des Generators als Parameter, jeder
+Thread hat also seinen eigenen Zustand in einer lokalen Variable und es gibt keinen versteckten
+gemeinsamen Zustand wie bei \texttt{rand()}.
+
+\subsection*{Meine Änderungen}
+
+\textbf{Schritt 1} (\texttt{pi\_monte\_carlo\_buch.cpp}): Ich habe den Generator aus Listing 3.17
+übernommen und als Seed wie im Buch die Thread-Nummer benutzt. Der Rest vom Programm (Aufteilung
+in Blöcke, \texttt{reduction}) ist gleich geblieben.
+
+\textbf{Schritt 2} (\texttt{pi\_monte\_carlo\_neu.cpp}): Der Generator aus dem Buch rechnet modulo
+$2^{24}$. Er hat also nur $2^{24} \approx 16{,}8$ Millionen verschiedene Zustände und spätestens
+danach wiederholen sich die Zahlen. Bei 100 Millionen Punkten und 8 Threads braucht aber jeder
+Thread 25 Millionen Zufallszahlen. Deshalb habe ich die gleiche Idee mit einem 64-Bit-Zustand
+umgesetzt und nehme die oberen 53 Bit als Kommazahl:
+\begin{verbatim}
+inline double rnd(uint64_t &state) {
+  state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+  return (state >> 11) * (1.0 / 9007199254740992.0);
+}
+\end{verbatim}
+
+\subsection*{Laufzeit}
+
+Gemessen auf meinem Laptop (Apple M3) mit 100 Millionen Punkten, beste Zeit aus 3 Läufen in
+Sekunden:
+
+\begin{center}
+\begin{tabular}{lrrrr}
+ & \multicolumn{2}{c}{ohne Optimierung} & \multicolumn{2}{c}{\texttt{-Ofast}} \\
+Version & 1 Thread & 8 Threads & 1 Thread & 8 Threads \\
+\hline
+vorher (Woche 1) & 6.151 & 1.211 & 1.638 & 0.281 \\
+Generator aus dem Buch & 1.016 & 0.163 & 0.213 & 0.034 \\
+64-Bit-Generator & 0.949 & 0.155 & 0.160 & 0.026 \\
+\end{tabular}
+\end{center}
+
+Mit \texttt{-Ofast} und 8 Threads ist die neue Version etwa 10,8 mal schneller als meine Version
+aus Woche 1. Der Speedup durch die Threads ist dabei ungefähr gleich geblieben, schneller geworden
+ist vor allem die Erzeugung der Zufallszahlen. \texttt{default\_random\_engine} ist beim GCC
+\texttt{minstd\_rand0}, das modulo $2^{31}-1$ rechnet, und \texttt{uniform\_real\_distribution}
+ruft den Generator für eine \texttt{double}-Zahl zweimal auf, weil ein Aufruf nur 31 Bit liefert.
+Das habe ich mit einem kleinen Zähler nachgeprüft: Für 1000 Zahlen waren es 2004 Aufrufe. Pro Punkt
+sind das also etwa 4 teure Aufrufe statt 2 einfache Rechnungen.
+
+\subsection*{Genauigkeit}
+
+Bei Monte Carlo erwartet man einen Fehler von ungefähr $1{,}6 / \sqrt{n}$. Ich habe deshalb alle drei
+Versionen mit 8 Threads und verschiedenen $n$ laufen lassen und den Abstand zum echten $\pi$
+angeschaut:
+
+\begin{center}
+\begin{tabular}{rrrrr}
+$n$ & erwartet etwa & vorher & Buch & 64 Bit \\
+\hline
+$10^6$ & $1.6 \cdot 10^{-3}$ & $1.4 \cdot 10^{-4}$ & $1.5 \cdot 10^{-3}$ & $9.2 \cdot 10^{-4}$ \\
+$10^7$ & $5.2 \cdot 10^{-4}$ & $7.1 \cdot 10^{-4}$ & $1.2 \cdot 10^{-3}$ & $2.8 \cdot 10^{-4}$ \\
+$10^8$ & $1.6 \cdot 10^{-4}$ & $3.4 \cdot 10^{-4}$ & $7.9 \cdot 10^{-6}$ & $1.9 \cdot 10^{-4}$ \\
+$10^9$ & $5.2 \cdot 10^{-5}$ & $1.9 \cdot 10^{-5}$ & $2.5 \cdot 10^{-6}$ & $1.6 \cdot 10^{-5}$ \\
+\end{tabular}
+\end{center}
+
+Auf den ersten Blick sieht der Generator aus dem Buch bei großen $n$ am genauesten aus. Das liegt
+aber genau an dem Problem von oben: Ab $10^8$ Punkten läuft jeder Thread einmal komplett durch alle
+$2^{24}$ Zustände durch. Die Punkte verteilen sich dann sehr gleichmäßig, sind aber nicht mehr
+zufällig. Insgesamt gibt es höchstens $2^{24}$ verschiedene Punkte, mehr Punkte bringen also keine
+neuen Informationen mehr. Bei den anderen beiden Versionen liegt der Fehler dagegen so, wie man es
+bei echtem Zufall erwartet.
+
+\subsection*{Fazit}
+
+Die wichtigste Erkenntnis aus Beispiel 3.5 war für das Programm, einen eigenen einfachen Generator
+mit dem Zustand als lokaler Variable pro Thread zu benutzen. Das hat die Laufzeit um ungefähr den
+Faktor 10 verringert. Den Generator aus dem Buch würde ich aber nur für kleine $n$ nehmen. Mit dem
+64-Bit-Zustand ist das Programm genauso schnell und die Zufallszahlen wiederholen sich nicht.
+
+\end{document}
