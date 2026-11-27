@@ -1,5 +1,5 @@
-// Misst die Zeit vom Programm auf Folie 9/10 für verschiedene Abstände (PAD)
-// zwischen den Zählern der Threads. Aufruf: ./false_sharing_test PAD
+// Measures the program from slides 9/10 for different distances (PAD)
+// between the counters of the threads. Usage: ./false_sharing_test PAD
 #include <cstdlib>
 #include <iostream>
 #include <omp.h>
@@ -13,7 +13,7 @@ int main(int argc, char *argv[]) {
     pad = atoi(argv[1]);
   }
 
-  // Array am Anfang einer Cache Line ausrichten (128 Byte beim M3)
+  // align the array to a cache line (128 bytes on the M3)
   alignas(128) static volatile long arr[threads * 64] = {};
 
   double start_time = omp_get_wtime();
@@ -24,9 +24,9 @@ int main(int argc, char *argv[]) {
       arr[thread_id * pad] = arr[thread_id * pad] + 1;
     }
   }
-  double zeit = omp_get_wtime() - start_time;
+  double run_time = omp_get_wtime() - start_time;
 
-  // Abstand zwischen den Zählern in Byte
-  cout << "PAD " << pad << " (" << pad * sizeof(long) << " Byte Abstand): " << zeit
-       << " Sekunden\n";
+  // distance between the counters in bytes
+  cout << "PAD " << pad << " (" << pad * sizeof(long) << " bytes apart): " << run_time
+       << " seconds\n";
 }

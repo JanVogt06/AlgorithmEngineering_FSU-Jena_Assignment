@@ -14,7 +14,7 @@ int main(int argc, char *argv[]) {
   {
     int t = omp_get_thread_num();
     long f = fib(n + t);
-    printf("%d: %ld nach %.3f s\n", t, f, omp_get_wtime() - start);
+    printf("%d: %ld after %.3f s\n", t, f, omp_get_wtime() - start);
   }
   return 0;
 }

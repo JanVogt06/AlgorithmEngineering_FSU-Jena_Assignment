@@ -1,4 +1,4 @@
-// Folie 21, serielle Version
+// slide 21, serial version
 #include <iostream>
 #include <omp.h>
 #include <random>

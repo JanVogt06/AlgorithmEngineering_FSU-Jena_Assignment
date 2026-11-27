@@ -53,8 +53,8 @@ die Rechtecke 0, 4, 8 usw. Ich habe es etwas anders gemacht: Jeder Thread bekomm
 zusammenhängenden Block von Rechtecken. Bei 4 Threads rechnet Thread 0 also das erste Viertel,
 Thread 1 das zweite Viertel und so weiter.
 \begin{verbatim}
-int start = (long long)num_steps * id / anzahl;
-int ende = (long long)num_steps * (id + 1) / anzahl;
+int start = (long long)num_steps * id / team_size;
+int end = (long long)num_steps * (id + 1) / team_size;
 \end{verbatim}
 Außerdem benutze ich kein \texttt{atomic}. Stattdessen gibt es einen \texttt{vector} mit einer
 Teilsumme pro Thread, in den jeder Thread am Ende einmal sein Ergebnis schreibt. Nach der parallelen

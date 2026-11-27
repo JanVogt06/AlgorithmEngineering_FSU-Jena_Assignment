@@ -1,4 +1,4 @@
-// Folie 14
+// slide 14
 #include <iostream>
 #include <thread>
 

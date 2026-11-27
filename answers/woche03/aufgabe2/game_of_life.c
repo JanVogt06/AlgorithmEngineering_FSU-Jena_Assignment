@@ -29,7 +29,7 @@ char **new_plane(int size) {
 
 int main(int argc, char *argv[]) {
   if (argc < 3) {
-    printf("Aufruf: %s size gens\n", argv[0]);
+    printf("Usage: %s size gens\n", argv[0]);
     return 1;
   }
   int size = atoi(argv[1]);
@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
       }
     char **tmp_plane = aux_plane; aux_plane = plane; plane = tmp_plane;
   }
-  double zeit = omp_get_wtime() - start;
+  double run_time = omp_get_wtime() - start;
 
   long alive = 0;
   for (int i = 0; i < size; i++) {
@@ -67,6 +67,6 @@ int main(int argc, char *argv[]) {
       alive += plane[i][j];
     }
   }
-  printf("size %d: %.4f s, lebende Zellen am Ende: %ld\n", size, zeit, alive);
+  printf("size %d: %.4f s, living cells at the end: %ld\n", size, run_time, alive);
   return 0;
 }

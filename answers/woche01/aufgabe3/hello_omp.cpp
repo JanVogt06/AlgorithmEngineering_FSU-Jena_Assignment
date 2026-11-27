@@ -1,4 +1,4 @@
-// Folie 14, OpenMP Version
+// slide 14, OpenMP version
 #include <iostream>
 
 int main() {

@@ -16,18 +16,18 @@
 
 In Woche 1 hatte ich das Monte-Carlo-Programm so parallelisiert, dass jeder Thread einen eigenen
 \texttt{default\_random\_engine} mit \texttt{uniform\_real\_distribution} bekommt. Diese
-Version liegt hier als \texttt{pi\_monte\_carlo\_vorher.cpp}. In Beispiel 3.5 wird stattdessen eine eigene, sehr
+Version liegt hier als \texttt{pi\_monte\_carlo\_before.cpp}. In Beispiel 3.5 wird stattdessen eine eigene, sehr
 einfache Funktion \texttt{rnd} benutzt. Sie bekommt den Zustand des Generators als Parameter, jeder
 Thread hat also seinen eigenen Zustand in einer lokalen Variable und es gibt keinen versteckten
 gemeinsamen Zustand wie bei \texttt{rand()}.
 
 \subsection*{Meine Änderungen}
 
-\textbf{Schritt 1} (\texttt{pi\_monte\_carlo\_buch.cpp}): Ich habe den Generator aus Listing 3.17
+\textbf{Schritt 1} (\texttt{pi\_monte\_carlo\_book.cpp}): Ich habe den Generator aus Listing 3.17
 übernommen und als Seed wie im Buch die Thread-Nummer benutzt. Der Rest vom Programm (Aufteilung
 in Blöcke, \texttt{reduction}) ist gleich geblieben.
 
-\textbf{Schritt 2} (\texttt{pi\_monte\_carlo\_neu.cpp}): Der Generator aus dem Buch rechnet modulo
+\textbf{Schritt 2} (\texttt{pi\_monte\_carlo\_new.cpp}): Der Generator aus dem Buch rechnet modulo
 $2^{24}$. Er hat also nur $2^{24} \approx 16{,}8$ Millionen verschiedene Zustände und spätestens
 danach wiederholen sich die Zahlen. Bei 100 Millionen Punkten und 8 Threads braucht aber jeder
 Thread 25 Millionen Zufallszahlen. Deshalb habe ich die gleiche Idee mit einem 64-Bit-Zustand

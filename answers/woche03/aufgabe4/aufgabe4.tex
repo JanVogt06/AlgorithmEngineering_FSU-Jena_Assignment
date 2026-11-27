@@ -21,7 +21,7 @@ g++-16 -Ofast -std=c++11 -march=native -fopenmp
 
 \subsection*{1. $\pi$ mit einer zusätzlichen Zeile}
 
-In \texttt{pi\_eine\_zeile.cpp} ist das serielle Programm aus der ersten Vorlesung mit nur einer
+In \texttt{pi\_one\_line.cpp} ist das serielle Programm aus der ersten Vorlesung mit nur einer
 Zeile vor der Schleife parallelisiert:
 \begin{verbatim}
 #pragma omp parallel for reduction(+ : sum)
@@ -35,9 +35,12 @@ Sekunden. Im Vergleich zu meinen Versionen aus Woche 1 und 2 ist das viel kürze
 Auf Folie 21 fehlen \texttt{compute\_pixel}, \texttt{width} und \texttt{height}. Ich habe deshalb
 eine eigene Version geschrieben (\texttt{mandelbrot.cpp}): $3000 \times 2000$ Pixel, Ausschnitt
 von $-2$ bis $1$ auf der reellen Achse und höchstens 255 Iterationen pro Pixel. Der Grauwert ist die
-Anzahl der Iterationen. Das Original braucht so etwa 1,10 Sekunden.
+Anzahl der Iterationen. Dass der vollständige Code im Ordner zur Vorlesung liegt, habe ich erst
+später gemerkt. Ich habe meine Fassung trotzdem behalten, weil ich nicht alles nochmal machen
+wollte. Mit "`Original"' ist im Folgenden also immer meine \texttt{mandelbrot.cpp} gemeint. Sie
+braucht etwa 1,10 Sekunden.
 
-In \texttt{mandelbrot\_schnell.cpp} habe ich drei Sachen geändert:
+In \texttt{mandelbrot\_fast.cpp} habe ich drei Sachen geändert:
 \begin{itemize}
   \item \textbf{Parallel rechnen, dann schreiben:} Alle Pixel werden zuerst mit
     \texttt{schedule(dynamic)} parallel in ein Array gerechnet. Danach wird jede Zeile parallel in

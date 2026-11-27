@@ -55,7 +55,7 @@ berechnet werden. In der Tabelle steht die beste Zeit aus 3 Läufen in Sekunden.
 
 Bei $\texttt{size} = 10$ ist das Programm mit 8 Threads 25 mal langsamer als mit einem Thread. Ich
 wollte wissen, ob das an False Sharing liegt, weil die Threads bei so wenigen Zellen in dieselbe
-Cache Line schreiben. Deshalb habe ich in \texttt{leere\_schleife.c} dieselbe Schleife ohne Inhalt
+Cache Line schreiben. Deshalb habe ich in \texttt{empty\_loop.c} dieselbe Schleife ohne Inhalt
 2.000.000 mal laufen lassen. Mit 8 Threads hat das allein schon 53,1 Sekunden gedauert, also fast
 genauso lange wie das ganze Programm. Die Zeit geht also fast komplett für das Starten und
 Synchronisieren der Threads drauf, bei mir etwa 26 Mikrosekunden pro Generation.
@@ -74,7 +74,7 @@ Am einfachsten ist es, kleine Felder gar nicht zu parallelisieren. Dafür gibt e
 Damit braucht $\texttt{size} = 10$ mit 8 Threads nur noch 2,2 Sekunden statt 53 Sekunden und
 $\texttt{size} = 1000$ bleibt bei 0,37 Sekunden. Ich habe außerdem ausprobiert, die parallele Region
 vor die \texttt{while}-Schleife zu ziehen und das Tauschen mit \texttt{\#pragma omp single} zu
-machen (\texttt{game\_of\_life\_aussen.c}). Das war bei $\texttt{size} = 10$ mit 91,7 Sekunden aber
+machen (\texttt{game\_of\_life\_outer.c}). Das war bei $\texttt{size} = 10$ mit 91,7 Sekunden aber
 noch schlechter, weil es dann pro Generation zwei Barriers gibt (nach dem \texttt{for} und nach dem
 \texttt{single}).
 

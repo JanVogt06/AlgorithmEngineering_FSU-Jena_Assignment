@@ -1,4 +1,4 @@
-// Folie 12
+// slide 12
 #include <iostream>
 #include <omp.h> // required for library routines
 

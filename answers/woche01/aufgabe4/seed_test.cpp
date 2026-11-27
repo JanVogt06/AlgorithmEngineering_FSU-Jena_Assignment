@@ -1,4 +1,4 @@
-// Test, ob verschiedene Seeds bei default_random_engine verschiedene Zahlen liefern
+// checks whether different seeds give different numbers with default_random_engine
 #include <iostream>
 #include <random>
 

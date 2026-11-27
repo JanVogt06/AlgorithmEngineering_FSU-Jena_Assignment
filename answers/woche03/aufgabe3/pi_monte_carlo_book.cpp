@@ -1,6 +1,5 @@
 #include <cstdlib>
 #include <cmath>
-#include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <omp.h>
@@ -8,11 +7,10 @@
 
 using namespace std;
 
-// gleiche Idee wie im Buch (eigener einfacher Generator pro Thread),
-// aber mit 64 Bit Zustand, damit sich die Zahlen nicht nach 2^24 Aufrufen wiederholen
-inline double rnd(uint64_t &state) {
-  state = state * 6364136223846793005ULL + 1442695040888963407ULL;
-  return (state >> 11) * (1.0 / 9007199254740992.0); // obere 53 Bit -> [0, 1)
+// random number generator from Listing 3.17 in the book
+double rnd(unsigned int *seed) {
+  *seed = (1140671485 * (*seed) + 12820163) % (1 << 24);
+  return ((double)(*seed)) / (1 << 24);
 }
 
 double pi_monte_carlo(int n, int num_threads, unsigned int seed) {
@@ -22,15 +20,15 @@ double pi_monte_carlo(int n, int num_threads, unsigned int seed) {
 #pragma omp parallel reduction(+ : counter)
   {
     int id = omp_get_thread_num();
-    int anzahl = omp_get_num_threads();
-    uint64_t state = (seed + id + 1) * 0x9E3779B97F4A7C15ULL;
+    int team_size = omp_get_num_threads();
+    unsigned int state = seed + id; // as in the book: seed = thread number
 
-    int start = (long long)n * id / anzahl;
-    int ende = (long long)n * (id + 1) / anzahl;
+    int start = (long long)n * id / team_size;
+    int end = (long long)n * (id + 1) / team_size;
 
-    for (int i = start; i < ende; ++i) {
-      double x = rnd(state);
-      double y = rnd(state);
+    for (int i = start; i < end; ++i) {
+      double x = rnd(&state);
+      double y = rnd(&state);
       if (x * x + y * y <= 1.0) {
         ++counter;
       }
@@ -41,7 +39,7 @@ double pi_monte_carlo(int n, int num_threads, unsigned int seed) {
 }
 
 int main(int argc, char *argv[]) {
-  int n = 100000000; // Anzahl der Punkte
+  int n = 100000000; // number of points
   if (argc > 1) {
     n = atoi(argv[1]);
   }
@@ -54,23 +52,23 @@ int main(int argc, char *argv[]) {
   }
   threads.push_back(max_threads);
 
-  double zeit_1_thread = 0.0;
-  cout << "Threads  pi          Fehler    Zeit [s]  Speedup\n";
+  double time_1_thread = 0.0;
+  cout << "Threads  pi          Error     Time [s]  Speedup\n";
   for (int t : threads) {
-    // 3 Wiederholungen und die beste Zeit nehmen
+    // 3 repetitions, keep the best time
     double pi = 0.0;
     double run_time = 1e9;
-    for (int wdh = 0; wdh < 3; wdh++) {
+    for (int rep = 0; rep < 3; rep++) {
       double start_time = omp_get_wtime();
       pi = pi_monte_carlo(n, t, seed);
       run_time = min(run_time, omp_get_wtime() - start_time);
     }
     if (t == 1) {
-      zeit_1_thread = run_time;
+      time_1_thread = run_time;
     }
 
     cout << setw(7) << t << "  " << setprecision(8) << fixed << pi << "  " << scientific << setprecision(1) << abs(pi - M_PI) << "   " << fixed
          << setprecision(4) << run_time << "    " << setprecision(2)
-         << zeit_1_thread / run_time << "\n";
+         << time_1_thread / run_time << "\n";
   }
 }
