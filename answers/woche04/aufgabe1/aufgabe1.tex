@@ -1,0 +1,94 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\title{Algorithm Engineering\\Woche 4, Aufgabe 1}
+\author{Jan Vogt}
+\date{}
+
+\pgfplotsset{speedup/.style={
+  width=12cm, height=6.3cm, ymin=0, ylabel={Speedup zu \texttt{std::sort}},
+  grid=major, grid style={gray!25}, legend pos=north west, legend cell align=left,
+  legend style={font=\small}}}
+
+\begin{document}
+
+\maketitle
+
+\section*{Benchmark von min\_max\_quicksort}
+
+In \texttt{benchmark.cpp} habe ich das \texttt{main} von \texttt{min\_max\_quicksort.cpp} ersetzt,
+die Sortierfunktion selbst ist unverändert. Sortiert werden zufällige 64-Bit-Zahlen, alle drei
+Verfahren bekommen dieselben Daten. Jede Messung lief 7 mal (bei mehr als $10^7$ Elementen 5 mal)
+und ich benutze den Median. Bei kleinen Arrays werden viele verschiedene Arrays nacheinander
+sortiert, weil eine einzelne Messung zu kurz wäre.
+
+\begin{center}
+\begin{tabular}{ll}
+CPU & Apple M3 (4 Performance-Kerne, 4 Effizienz-Kerne) \\
+RAM & 16 GB \\
+Betriebssystem & macOS 27.2.1, Laptop im Akkubetrieb \\
+Compiler & g++ 16.2.0 mit \texttt{-O3 -march=native -std=c++17 -fopenmp} \\
+\end{tabular}
+\end{center}
+
+\subsection*{Speedup nach Threadanzahl}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[speedup, xlabel={Threads ($n = 10^7$)}, xtick={1,...,8}, ymax=6.5]
+\addplot[blue, thick, mark=*] table[col sep=comma, x=threads, y=speedup_minmax] {threads.csv};
+\addplot[red!80!black, thick, mark=square*] table[col sep=comma, x=threads, y=speedup_gnu] {threads.csv};
+\addplot[gray, dashed, domain=1:8] {1};
+\legend{\texttt{min\_max\_quicksort}, \texttt{\_\_gnu\_parallel::sort}}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+Mit einem Thread ist \texttt{min\_max\_quicksort} langsamer als \texttt{std::sort} (Speedup 0,84),
+mit 8 Threads kommt es auf 4,1. \texttt{\_\_gnu\_parallel::sort} ist immer etwas schneller und
+kommt auf 5,4.
+
+Der Unterschied liegt vermutlich am Anfang vom Quicksort. Die erste Partitionierung geht über das
+ganze Array und läuft nur auf einem Thread, die anderen warten solange. Ich habe sie einzeln
+gemessen: Sie dauert 13 ms, das sind etwa 10 Prozent der 127 ms mit 8 Threads. Auch danach gibt es
+erst nur zwei Teile und damit Arbeit für höchstens zwei Threads. \texttt{\_\_gnu\_parallel::sort}
+benutzt dagegen einen Multiway Mergesort, bei dem jeder Thread sofort ein eigenes Stück sortiert.
+
+Bis 4 Threads steigen beide Kurven stark, danach flacher, weil ab dem fünften Thread vermutlich die
+langsameren Effizienz-Kerne dazukommen. Mir ist dabei aufgefallen, dass der fünfte Thread bei
+\texttt{\_\_gnu\_parallel::sort} fast nichts bringt (von 3,6 auf 3,8). Das passt dazu, dass dort
+alle Stücke gleich groß sind und die schnellen Kerne auf den langsamen warten müssen. Beim
+Quicksort holen sich die Threads ihre Tasks aus der Queue, deshalb gibt es dort keinen so
+deutlichen Knick.
+
+\subsection*{Speedup nach Arraygröße}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{semilogxaxis}[speedup, xlabel={Anzahl Elemente $n$ (8 Threads)}, ymax=6.8]
+\addplot[blue, thick, mark=*] table[col sep=comma, x=n, y=speedup_minmax] {sizes.csv};
+\addplot[red!80!black, thick, mark=square*] table[col sep=comma, x=n, y=speedup_gnu] {sizes.csv};
+\addplot[gray, dashed, domain=1000:100000000] {1};
+\legend{\texttt{min\_max\_quicksort}, \texttt{\_\_gnu\_parallel::sort}}
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{center}
+
+Bei kleinen Arrays lohnt sich die Parallelisierung nicht. Für $n = 1000$ braucht \texttt{std::sort}
+23 Mikrosekunden, und genauso lange dauert bei mir schon eine leere parallele Region mit 8 Threads.
+\texttt{\_\_gnu\_parallel::sort} ist hier sogar mehr als 5 mal langsamer als \texttt{std::sort}.
+\texttt{min\_max\_quicksort} erzeugt durch \texttt{final(bound - left < 10000)} bei so kleinen
+Arrays praktisch keine parallelen Tasks und verliert deshalb weniger. Ab $n = 10.000$ sind beide
+schneller als \texttt{std::sort}.
+
+Danach steigt der Speedup schnell, weil der Overhead im Vergleich zur Arbeit immer kleiner wird. Ab
+etwa einer Million Elementen bleibt \texttt{min\_max\_quicksort} bei ungefähr 4, während
+\texttt{\_\_gnu\_parallel::sort} noch langsam bis 5,8 weiter steigt. Mehr Daten helfen dem Quicksort
+nicht viel, weil die serielle erste Partitionierung mit dem Array mitwächst.
+
+\end{document}

@@ -1,0 +1,81 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+
+\title{Algorithm Engineering\\Woche 4, Aufgabe 2}
+\author{Jan Vogt}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{What every systems programmer should know about concurrency}
+
+Aus dem Text von Matt Kline habe ich zwei Themen ausgesucht: warum \texttt{volatile} bei Threads
+nicht hilft und was Acquire und Release machen. Beides kann man auf meinem Laptop gut testen, weil
+der Apple M3 ein ARM-Prozessor ist und Speicherzugriffe umsortieren darf. Kompiliert habe ich mit
+\texttt{g++-16 -O2 -std=c++17 -fopenmp}.
+
+\subsection*{1. volatile ist nicht für Threads gedacht}
+
+\texttt{volatile} sagt dem Compiler nur, dass er Zugriffe auf eine Variable nicht weglassen und nicht
+mit anderen \texttt{volatile} Zugriffen vertauschen darf. Gedacht ist das zum Beispiel für Hardware,
+die über Speicheradressen angesprochen wird. Atomar wird ein Zugriff dadurch nicht.
+
+In \texttt{volatile\_counter.cpp} erhöhen 4 Threads einen Zähler jeweils eine Million mal. In 10
+Läufen kam mit \texttt{atomic<int>} immer 4.000.000 heraus, mit \texttt{volatile int} aber nur
+zwischen 1.000.000 und 1.097.902. Das Erhöhen besteht nämlich weiterhin aus Lesen, Addieren und Schreiben,
+und dabei überschreiben sich die Threads gegenseitig.
+
+Das ist mir auch im Zusammenhang mit Woche 2 aufgefallen: Im Programm zu False Sharing ist das Array
+auch \texttt{volatile}. Dort ist das aber in Ordnung, weil jeder Thread nur sein eigenes Element
+ändert und \texttt{volatile} nur verhindern soll, dass der Compiler die Schleife wegoptimiert.
+
+\subsection*{2. Acquire und Release}
+
+Oft schreibt ein Thread einen Wert und setzt danach ein Flag, auf das ein anderer Thread wartet.
+Auf ARM kann es passieren, dass der andere Thread das Flag schon sieht, aber noch den alten Wert
+liest. Setzt man das Flag mit \texttt{memory\_order\_release} und liest es mit
+\texttt{memory\_order\_acquire}, ist garantiert, dass alles, was vor dem Setzen geschrieben wurde,
+danach auch sichtbar ist.
+
+In \texttt{message\_passing.cpp} schickt ein Thread dem anderen so etwa 20 Millionen Nachrichten.
+Gezählt wird, wie oft trotz gesetztem Flag der alte Wert ankommt (10 Läufe):
+
+\begin{center}
+\begin{tabular}{lr}
+Flag & Fehler pro Lauf \\
+\hline
+\texttt{volatile int} & 56 bis 1748 \\
+\texttt{atomic<int>} mit \texttt{relaxed} & 109 bis 453 \\
+\texttt{atomic<int>} mit \texttt{acquire} und \texttt{release} & 0 \\
+\end{tabular}
+\end{center}
+
+Auch hier reicht \texttt{volatile} also nicht. Der Compiler hält die Reihenfolge zwar ein, im
+Assembler-Code stehen die beiden Schreibbefehle richtig hintereinander. Umsortiert wird erst im
+Prozessor. Solche Fehler sind schwer zu finden, weil es bei 20 Millionen Nachrichten nur ein paar
+hundert sind. Auf einem x64-Prozessor würde man sie vermutlich gar nicht sehen, weil dort die
+Reihenfolge laut Text viel strenger ist.
+
+Im Assembler-Code sieht man auch, wie das umgesetzt wird. Im Text werden für ARMv7 noch extra
+Barrier-Befehle (\texttt{dmb}) gebraucht, auf dem M3 gibt es dafür eigene Lade- und Speicherbefehle:
+
+\begin{center}
+\begin{tabular}{lll}
+ & Laden & Speichern \\
+\hline
+\texttt{relaxed} & \texttt{ldr} & \texttt{str} \\
+\texttt{acquire} / \texttt{release} & \texttt{ldapr} & \texttt{stlr} \\
+\texttt{seq\_cst} (Standard) & \texttt{ldar} & \texttt{stlr} \\
+\end{tabular}
+\end{center}
+
+\texttt{relaxed} benutzt dieselben Befehle wie eine normale Variable und garantiert deshalb auch keine
+Reihenfolge. Für einen reinen Zähler reicht das, für ein Flag nicht. Wenn man sich nicht sicher
+ist, sollte man laut Text einfach beim Standard \texttt{seq\_cst} bleiben.
+
+\end{document}

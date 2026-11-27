@@ -1,0 +1,85 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}
+
+\title{Algorithm Engineering\\Woche 4, Aufgabe 3}
+\author{Jan Vogt}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Coding Warmup (Folie 17)}
+
+Gemessen habe ich wieder auf meinem Laptop (Apple M3, 4 Performance- und 4 Effizienz-Kerne) mit
+\texttt{g++-16 -O3 -march=native -std=c++17 -fopenmp}. Beide Programme prüfen außerdem, ob das
+Ergebnis von meinen Versionen stimmt.
+
+\subsection*{1. Merge Sort beschleunigen}
+
+In \texttt{merge\_sort.cpp} habe ich die naive Version von Folie 7 schrittweise verbessert:
+\begin{enumerate}
+  \item Bei höchstens 32 Elementen wird Insertion Sort benutzt.
+  \item Es gibt nur noch einen Buffer für das ganze Sortieren statt \texttt{new} in jedem Aufruf. Die
+    Richtung wechselt in jeder Ebene zwischen Array und Buffer, dadurch fällt das Zurückkopieren
+    weg.
+  \item Der erste rekursive Aufruf ist ein Task. Ab 10.000 Elementen abwärts wird seriell
+    weitergemacht, damit die Tasks nicht zu klein werden.
+  \item Das Zusammenführen selbst läuft auch parallel, und zwar mit dem Merge aus Teil 2.
+\end{enumerate}
+Zeiten für 100 Millionen zufällige Zahlen mit 8 Threads (beste Zeit aus 3 Läufen, bei den parallelen
+Versionen aus 5):
+
+\begin{center}
+\begin{tabular}{lrr}
+Version & Zeit [s] & Speedup \\
+\hline
+naiv & 10.03 & 1.0 \\
++ Insertion Sort & 7.79 & 1.3 \\
++ ein Buffer, kein Kopieren & 7.44 & 1.3 \\
++ Tasks & 2.33 & 4.3 \\
++ paralleles Merge & 1.52 & 6.6 \\
+\hline
+\texttt{std::sort} & 5.87 & 1.7 \\
+\end{tabular}
+\end{center}
+
+Am meisten bringen die Tasks. Seriell ist mein Merge Sort immer noch langsamer als
+\texttt{std::sort}, parallel aber fast 4 mal schneller.
+
+Mir ist dabei aufgefallen, dass es hier dasselbe Problem gibt wie beim Quicksort in Aufgabe 1, nur
+umgekehrt: Beim Quicksort läuft der erste Schritt über das ganze Array auf einem Thread, beim Merge
+Sort der letzte. Allein das letzte Merge dauert seriell etwa 0,28 Sekunden. Deshalb lohnt sich
+Schritt 4, obwohl die Rekursion schon parallel ist.
+
+\subsection*{2. Merge mit Tasks parallelisieren}
+
+In \texttt{parallel\_merge.hpp} steht der Merge-Algorithmus von Folie 18. Dazugekommen sind ein
+\texttt{\#pragma omp task} vor dem ersten rekursiven Aufruf und eine parallele Region mit
+\texttt{single} in \texttt{parallel\_merge}. Im Merge Sort rufe ich \texttt{merge\_dac} direkt in
+einer \texttt{taskgroup} auf, damit wirklich alle Tasks fertig sind, bevor es eine Ebene höher
+weitergeht. Ein \texttt{taskwait} würde nur auf die direkten Kinder warten.
+
+Mit \texttt{merge\_parallel.cpp} habe ich zwei sortierte Arrays mit je 50 Millionen Zahlen
+zusammengeführt (beste Zeit aus 7 Läufen). \texttt{std::merge} braucht dafür 0,279 Sekunden.
+
+\begin{center}
+\begin{tabular}{rrrrr}
+ & \multicolumn{2}{c}{Merge mit Tasks} & \multicolumn{2}{c}{\texttt{\_\_gnu\_parallel::merge}} \\
+Threads & Zeit [s] & Speedup & Zeit [s] & Speedup \\
+\hline
+1 & 0.273 & 1.02 & 0.315 & 0.89 \\
+2 & 0.142 & 1.97 & 0.162 & 1.72 \\
+4 & 0.073 & 3.82 & 0.109 & 2.55 \\
+8 & 0.043 & 6.53 & 0.076 & 3.65 \\
+\end{tabular}
+\end{center}
+
+Bis 4 Threads ist die Version mit Tasks fast linear schneller und mit 8 Threads deutlich besser als
+\texttt{\_\_gnu\_parallel::merge}. Vermutlich passen die vielen kleinen Tasks gut zu den
+unterschiedlich schnellen Kernen, weil sich jeder Thread einfach den nächsten Task holt.
+
+\end{document}
